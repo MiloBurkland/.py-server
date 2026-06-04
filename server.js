@@ -10,38 +10,48 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const client = new OpenAI({
+app.use(express.static("."));
+
+const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY
 });
 
 app.post("/chat", async (req, res) => {
   try {
-    const { message } = req.body;
+    const userMessage = req.body.message;
 
-    const completion = await client.chat.completions.create({
+    if (!userMessage) {
+      return res.status(400).json({
+        error: "No message provided"
+      });
+    }
+
+    const completion = await openai.chat.completions.create({
       model: "gpt-4.1-mini",
       messages: [
         {
           role: "system",
-          content:
-            "You are a powerful AI assistant that gives clear, smart, helpful answers."
+          content: "You are a powerful and helpful AI assistant."
         },
         {
           role: "user",
-          content: message
+          content: userMessage
         }
       ],
       temperature: 0.7
     });
 
+    const reply = completion.choices[0].message.content;
+
     res.json({
-      reply: completion.choices[0].message.content
+      reply: reply
     });
+
   } catch (error) {
-    console.error(error);
+    console.error("SERVER ERROR:", error);
 
     res.status(500).json({
-      error: "Something went wrong."
+      error: "Failed to connect to OpenAI"
     });
   }
 });
@@ -49,5 +59,5 @@ app.post("/chat", async (req, res) => {
 const PORT = 3000;
 
 app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+  console.log(`Running on http://localhost:${PORT}`);
 });
