@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shadow Run</title>
+
+<style>
+body{
+    margin:0;
+    overflow:hidden;
+    background:#111;
+    font-family:Arial,sans-serif;
+    color:white;
+}
+
+canvas{
+    display:block;
+    background:linear-gradient(#1a1a1a,#000);
+}
+
+#ui{
+    position:absolute;
+    top:10px;
+    left:10px;
+    font-size:24px;
+    z-index:2;
+}
+
+#gameOver{
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    text-align:center;
+    display:none;
+}
+
+button{
+    padding:12px 20px;
+    font-size:18px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div id="ui">
+    Score: <span id="score">0</span>
+</div>
+
+<div id="gameOver">
+    <h1>GAME OVER</h1>
+    <p>Final Score: <span id="finalScore"></span></p>
+    <button onclick="restartGame()">Play Again</button>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let score = 0;
+let gameEnded = false;
+
+const player = {
+    x: 200,
+    y: 200,
+    size: 30,
+    speed: 6,
+    color: "cyan"
+};
+
+const keys = {};
+const enemies = [];
+const particles = [];
+
+document.addEventListener("keydown", e=>{
+    keys[e.key] = true;
+});
+
+document.addEventListener("keyup", e=>{
+    keys[e.key] = false;
+});
+
+function spawnEnemy(){
+    const size = 20 + Math.random()*25;
+
+    let x;
+    let y;
+
+    if(Math.random() < 0.5){
+        x = Math.random() < 0.5 ? -50 : canvas.width + 50;
+        y = Math.random() * canvas.height;
+    }else{
+        x = Math.random() * canvas.width;
+        y = Math.random() < 0.5 ? -50 : canvas.height + 50;
+    }
+
+    enemies.push({
+        x,
+        y,
+        size,
+        speed: 1 + Math.random()*2.5,
+        color:`hsl(${Math.random()*360},100%,50%)`
+    });
+}
+
+function createExplosion(x,y,color){
+    for(let i=0;i<25;i++){
+        particles.push({
+            x,
+            y,
+            dx:(Math.random()-0.5)*10,
+            dy:(Math.random()-0.5)*10,
+            life:40,
+            color
+        });
+    }
+}
+
+function update(){
+
+    if(gameEnded) return;
+
+    if(keys["w"] || keys["ArrowUp"]){
+        player.y -= player.speed;
+    }
+
+    if(keys["s"] || keys["ArrowDown"]){
+        player.y += player.speed;
+    }
+
+    if(keys["a"] || keys["ArrowLeft"]){
+        player.x -= player.speed;
+    }
+
+    if(keys["d"] || keys["ArrowRight"]){
+        player.x += player.speed;
+    }
+
+    player.x = Math.max(0, Math.min(canvas.width-player.size, player.x));
+    player.y = Math.max(0, Math.min(canvas.height-player.size, player.y));
+
+    enemies.forEach(enemy=>{
+
+        const dx = player.x - enemy.x;
+        const dy = player.y - enemy.y;
+
+        const dist = Math.sqrt(dx*dx + dy*dy);
+
+        enemy.x += dx/dist * enemy.speed;
+        enemy.y += dy/dist * enemy.speed;
+
+        if(dist < player.size + enemy.size - 10){
+            endGame();
+        }
+    });
+
+    particles.forEach((p,index)=>{
+        p.x += p.dx;
+        p.y += p.dy;
+        p.life--;
+
+        if(p.life <= 0){
+            particles.splice(index,1);
+        }
+    });
+
+    score++;
+    document.getElementById("score").innerText = score;
+}
+
+function draw(){
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // Player
+    ctx.fillStyle = player.color;
+    ctx.fillRect(player.x, player.y, player.size, player.size);
+
+    // Enemies
+    enemies.forEach(enemy=>{
+        ctx.fillStyle = enemy.color;
+        ctx.beginPath();
+        ctx.arc(enemy.x, enemy.y, enemy.size, 0, Math.PI*2);
+        ctx.fill();
+    });
+
+    // Particles
+    particles.forEach(p=>{
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x,p.y,4,4);
+    });
+}
+
+function gameLoop(){
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+function endGame(){
+
+    gameEnded = true;
+
+    createExplosion(player.x, player.y, "white");
+
+    document.getElementById("finalScore").innerText = score;
+
+    document.getElementById("gameOver").style.display = "block";
+}
+
+function restartGame(){
+    location.reload();
+}
+
+setInterval(()=>{
+    if(!gameEnded){
+        spawnEnemy();
+    }
+},700);
+
+gameLoop();
+
+window.addEventListener("resize", ()=>{
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+});
+</script>
+
+</body>
+</html>
